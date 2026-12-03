@@ -17,7 +17,6 @@ import { aiApi, resumeApi } from "../services/api";
 import {
   ACCENT_COLORS,
   createEmptyResume,
-  createKuvaleshPreset,
   TEMPLATES,
 } from "../utils/resumeDefaults";
 import ResumePreview from "../templates/ResumePreview";
@@ -252,17 +251,6 @@ export default function BuilderPage() {
     }
   };
 
-  const handleLoadPreset = () => {
-    const preset = createKuvaleshPreset();
-    setResume((prev) => ({
-      ...preset,
-      _id: prev._id,
-      user: prev.user,
-      title: prev.title || preset.title,
-    }));
-    setStatus("Loaded full resume from your preview layout!");
-  };
-
   const handleScoreResume = async () => {
     setAiBusy("score");
     setError("");
@@ -401,16 +389,6 @@ export default function BuilderPage() {
           >
             <Award className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
             <span>{aiBusy === "score" ? "Scoring..." : "AI Score"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLoadPreset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-semibold hover:bg-[var(--bg-muted)]"
-            title="Populate with the exact resume content from your preview"
-          >
-            <Sparkles className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
-            <span>Load Hyperlinked Resume</span>
           </button>
 
           <button
