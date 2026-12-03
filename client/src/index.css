@@ -156,6 +156,14 @@ dialog.app-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+@media (min-width: 64rem) {
+  .desktop-scroll-pane {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Force light paper surface for realistic A4 Resume & Cover Letter previews */
 .paper-sheet {
   color-scheme: light;

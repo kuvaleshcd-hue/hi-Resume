@@ -101,13 +101,19 @@ export default function AppShell() {
 
   const activeModel = user?.preferredModel || aiStatus.defaultModel || "qwen2.5:7b";
 
+  const isBuilderRoute = location.pathname.startsWith("/builder");
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div
+      className={`min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+        isBuilderRoute ? "lg:h-dvh lg:overflow-hidden" : ""
+      }`}
+    >
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <header className="sticky top-0 z-30 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand)] text-[var(--brand-contrast)] shadow-sm">
@@ -200,7 +206,13 @@ export default function AppShell() {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 ${
+          isBuilderRoute ? "lg:flex lg:min-h-0 lg:flex-col lg:py-4" : ""
+        }`}
+      >
         <Outlet />
       </main>
     </div>

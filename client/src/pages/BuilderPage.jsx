@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -32,10 +32,53 @@ const SECTIONS = [
   { id: "review", label: "Templates & Score" },
 ];
 
+function normalizeCommaItems(items = []) {
+  return items.map((s) => String(s || "").trim()).filter(Boolean);
+}
+
+/**
+ * Controlled comma-separated list input that preserves spaces and cursor position
+ * while typing, syncing back to the parent array without trimming mid-edit.
+ */
+function CommaListInput({ items = [], onItemsChange, ...inputProps }) {
+  const [text, setText] = useState(() => normalizeCommaItems(items).join(", "));
+  const lastEmittedRef = useRef(normalizeCommaItems(items).join("|"));
+
+  useEffect(() => {
+    const incomingKey = normalizeCommaItems(items).join("|");
+    if (incomingKey !== lastEmittedRef.current) {
+      lastEmittedRef.current = incomingKey;
+      setText(normalizeCommaItems(items).join(", "));
+    }
+  }, [items]);
+
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => {
+        const nextText = e.target.value;
+        setText(nextText);
+        const parsed = nextText
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        lastEmittedRef.current = parsed.join("|");
+        onItemsChange(parsed);
+      }}
+      onBlur={() => {
+        setText(normalizeCommaItems(items).join(", "));
+      }}
+      {...inputProps}
+    />
+  );
+}
+
 export default function BuilderPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const editorScrollRef = useRef(null);
 
   const [resume, setResume] = useState(() => createEmptyResume(user));
   const [activeSection, setActiveSection] = useState("personal");
@@ -292,6 +335,26 @@ export default function BuilderPage() {
     });
   };
 
+  const handleSelectSection = (sectionId) => {
+    setActiveSection(sectionId);
+    if (editorScrollRef.current) {
+      editorScrollRef.current.scrollTop = 0;
+    }
+  };
+
+  const scrollNewItemIntoView = (selector) => {
+    requestAnimationFrame(() => {
+      const container = editorScrollRef.current;
+      if (!container) return;
+      const cards = container.querySelectorAll(selector);
+      const last = cards[cards.length - 1];
+      if (!last) return;
+      last.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const firstField = last.querySelector("input, textarea");
+      firstField?.focus({ preventScroll: true });
+    });
+  };
+
   if (loading) {
     return (
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-secondary)]">
@@ -301,8 +364,8 @@ export default function BuilderPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+    <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <h1 className="visually-hidden">Resume Studio</h1>
           <label htmlFor="resume-title-input" className="visually-hidden">
@@ -375,7 +438,7 @@ export default function BuilderPage() {
       {status && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-600/30 bg-[var(--success-soft)] px-4 py-2 text-sm text-[var(--success)]"
+          className="shrink-0 rounded-xl border border-emerald-600/30 bg-[var(--success-soft)] px-4 py-2 text-sm text-[var(--success)]"
         >
           {status}
         </div>
@@ -384,24 +447,24 @@ export default function BuilderPage() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2 text-sm text-[var(--danger)]"
+          className="flex shrink-0 items-center gap-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-2 text-sm text-[var(--danger)]"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-6">
+      <div className="grid grid-cols-1 gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-6 lg:min-h-0">
           <nav
             aria-label="Resume sections"
-            className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2"
+            className="flex shrink-0 flex-wrap gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-2"
           >
             {SECTIONS.map((sec) => (
               <button
                 key={sec.id}
                 type="button"
-                onClick={() => setActiveSection(sec.id)}
+                onClick={() => handleSelectSection(sec.id)}
                 aria-current={activeSection === sec.id ? "step" : undefined}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   activeSection === sec.id
@@ -414,7 +477,7 @@ export default function BuilderPage() {
             ))}
           </nav>
 
-          <div className="scroll-pane max-h-[75dvh] space-y-5 p-5">
+          <div ref={editorScrollRef} className="desktop-scroll-pane space-y-5 p-5 lg:min-h-0 lg:flex-1">
             {activeSection === "personal" && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -883,16 +946,11 @@ export default function BuilderPage() {
                         <label htmlFor={`proj-stack-${idx}`} className="mb-1 block text-xs font-medium">
                           Tech Stack (comma separated)
                         </label>
-                        <input
+                        <CommaListInput
                           id={`proj-stack-${idx}`}
-                          type="text"
-                          value={(proj.techStack || []).join(", ")}
-                          onChange={(e) =>
-                            updateProjectField(
-                              idx,
-                              "techStack",
-                              e.target.value.split(",").map((s) => s.trim())
-                            )
+                          items={proj.techStack || []}
+                          onItemsChange={(nextItems) =>
+                            updateProjectField(idx, "techStack", nextItems)
                           }
                           className="field-input"
                         />
@@ -977,12 +1035,13 @@ export default function BuilderPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         setResume((prev) => ({
                           ...prev,
                           skills: [...prev.skills, { category: "Tools", items: [] }],
-                        }))
-                      }
+                        }));
+                        scrollNewItemIntoView("[data-skill-group]");
+                      }}
                       className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--brand)]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -994,13 +1053,14 @@ export default function BuilderPage() {
                 {resume.skills.map((group, idx) => (
                   <div
                     key={idx}
+                    data-skill-group
                     className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4"
                   >
                     <div className="flex items-center gap-2">
                       <input
                         aria-label={`Skill group ${idx + 1} category`}
                         type="text"
-                        value={group.category}
+                        value={group.category || ""}
                         onChange={(e) =>
                           setResume((prev) => {
                             const next = [...prev.skills];
@@ -1019,7 +1079,7 @@ export default function BuilderPage() {
                             skills: prev.skills.filter((_, i) => i !== idx),
                           }))
                         }
-                        aria-label={`Remove skill group ${group.category}`}
+                        aria-label={`Remove skill group ${group.category || idx + 1}`}
                         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--danger)] hover:bg-[var(--danger-soft)]"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -1032,16 +1092,15 @@ export default function BuilderPage() {
                       >
                         Skills (comma separated)
                       </label>
-                      <input
+                      <CommaListInput
                         id={`skills-items-${idx}`}
-                        type="text"
-                        value={(group.items || []).join(", ")}
-                        onChange={(e) =>
+                        items={group.items || []}
+                        onItemsChange={(nextItems) =>
                           setResume((prev) => {
                             const next = [...prev.skills];
                             next[idx] = {
                               ...next[idx],
-                              items: e.target.value.split(",").map((s) => s.trim()),
+                              items: nextItems,
                             };
                             return { ...prev, skills: next };
                           })
@@ -1505,8 +1564,8 @@ export default function BuilderPage() {
           </div>
         </section>
 
-        <section className="flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 rounded-t-2xl">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] lg:col-span-6 lg:min-h-0">
+          <div className="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 rounded-t-2xl">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Live A4 Preview —{" "}
               <strong className="text-[var(--text-primary)] uppercase">
@@ -1532,7 +1591,7 @@ export default function BuilderPage() {
             </div>
           </div>
 
-          <div className="scroll-pane max-h-[75dvh] p-4 sm:p-6">
+          <div className="desktop-scroll-pane overflow-x-auto p-4 sm:p-6 lg:min-h-0 lg:flex-1">
             <div
               className="origin-top transition-transform"
               style={{
